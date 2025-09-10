@@ -2,7 +2,16 @@
 
 > Just show me the code.
 
-Tired of clicking around complex file hierarchies of GitHub repos? Do you just want to see all of the code on a single page? Enter `rendergit`. Flatten any GitHub repository into a single, searchable HTML page with syntax highlighting, markdown rendering, and a clean sidebar navigation. Perfect for code review, exploration, and an instant Ctrl+F experience.
+Tired of clicking around complex file hierarchies of GitHub repos? Do you want to see all of the code on a single, static HTML page? Enter `rendergit`. Flatten any GitHub repository into a single, static HTML page with syntax highlighting, markdown rendering, and a clean sidebar navigation. Perfect for code review, exploration, and an instant Ctrl+F experience.
+
+## uv usage
+
+To install and run via uv:
+
+```bash
+uv tool install git+https://github.com/karpathy/rendergit
+rendergit https://github.com/karpathy/nanogpt
+```
 
 ## Basic usage
 
@@ -49,4 +58,6 @@ I vibe coded this utility a few months ago but I keep using it very often so I f
 
 ## License
 
-Apache 2.0 go nuts
+0BSD
+
+
