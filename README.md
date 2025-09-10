@@ -10,6 +10,7 @@ Git clone / pip install this repo somewhere:
 
 ```bash
 git clone https://github.com/karpathy/rendergit
+cd rendergit
 pip install -e .
 ```
 
@@ -50,3 +51,4 @@ I vibe coded this utility a few months ago but I keep using it very often so I f
 ## License
 
 Apache 2.0 go nuts
+
