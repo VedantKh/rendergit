@@ -34,7 +34,7 @@ import sys
 import tempfile
 import webbrowser
 from dataclasses import dataclass
-from typing import List, Tuple
+from typing import List
 
 # External deps
 from pygments import highlight
@@ -43,7 +43,7 @@ from pygments.lexers import get_lexer_for_filename, TextLexer
 
 try:
     import markdown  # Python-Markdown
-except ImportError as e:
+except ImportError:
     print("Missing dependency: markdown. Install with `pip install markdown`.", file=sys.stderr)
     raise
 
@@ -109,7 +109,7 @@ def looks_binary(path: pathlib.Path) -> bool:
             chunk = f.read(8192)
         if b"\x00" in chunk:
             return True
-        # Heuristic: try UTF-8 decode; if it hard-fails, likely binary
+        # Heuristic: try UTF-8 decode; if it fails, likely binary
         try:
             chunk.decode("utf-8")
         except UnicodeDecodeError:
@@ -149,7 +149,6 @@ def collect_files(repo_root: pathlib.Path, max_bytes: int) -> List[FileInfo]:
 def generate_tree_fallback(root: pathlib.Path) -> str:
     """Minimal tree-like output if `tree` command is missing."""
     lines: List[str] = []
-    prefix_stack: List[str] = []
 
     def walk(dir_path: pathlib.Path, prefix: str = ""):
         entries = [e for e in dir_path.iterdir() if e.name != ".git"]
@@ -247,8 +246,8 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
     for i in rendered:
         anchor = slugify(i.rel)
         toc_items.append(
-            f'<li><a href="#file-{anchor}">{html.escape(i.rel)}</a> '
-            f'<span class="muted">({bytes_human(i.size)})</span></li>'
+            f'<li><a href="#file-{anchor}">{html.escape(i.rel)}</a> '\
+            f'<span class=\"muted\">({bytes_human(i.size)})</span></li>'
         )
     toc_html = "".join(toc_items)
 
@@ -268,10 +267,10 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
         except Exception as e:
             body_html = f'<pre class="error">Failed to render: {html.escape(str(e))}</pre>'
         sections.append(f"""
-<section class="file-section" id="file-{anchor}">
-  <h2>{html.escape(i.rel)} <span class="muted">({bytes_human(i.size)})</span></h2>
-  <div class="file-body">{body_html}</div>
-  <div class="back-top"><a href="#top">↑ Back to top</a></div>
+<section class=\"file-section\" id=\"file-{anchor}\">
+  <h2>{html.escape(i.rel)} <span class=\"muted\">({bytes_human(i.size)})</span></h2>
+  <div class=\"file-body\">{body_html}</div>
+  <div class=\"back-top\"><a href=\"#top\">↑ Back to top</a></div>
 </section>
 """)
 
@@ -297,10 +296,10 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
     # HTML with left sidebar TOC
     return f"""
 <!DOCTYPE html>
-<html lang="en">
+<html lang=\"en\">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta charset=\"utf-8\" />
+<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
 <title>Flattened repo – {html.escape(repo_url)}</title>
 <style>
   body {{
@@ -392,44 +391,44 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
 </style>
 </head>
 <body>
-<a id="top"></a>
+<a id=\"top\"></a>
 
-<div class="page">
-  <nav id="sidebar"><div class="sidebar-inner">
+<div class=\"page\">
+  <nav id=\"sidebar\"><div class=\"sidebar-inner\">
       <h2>Contents ({len(rendered)})</h2>
-      <ul class="toc toc-sidebar">
-        <li><a href="#top">↑ Back to top</a></li>
+      <ul class=\"toc toc-sidebar\">
+        <li><a href=\"#top\">↑ Back to top</a></li>
         {toc_html}
       </ul>
   </div></nav>
 
-  <main class="container">
+  <main class=\"container\">
 
     <section>
-        <div class="meta">
-        <div><strong>Repository:</strong> <a href="{html.escape(repo_url)}">{html.escape(repo_url)}</a></div>
+        <div class=\"meta\">
+        <div><strong>Repository:</strong> <a href=\"{html.escape(repo_url)}\">{html.escape(repo_url)}</a></div>
         <small><strong>HEAD commit:</strong> {html.escape(head_commit)}</small>
-        <div class="counts">
+        <div class=\"counts\">
             <strong>Total files:</strong> {total_files} · <strong>Rendered:</strong> {len(rendered)} · <strong>Skipped:</strong> {len(skipped_binary) + len(skipped_large) + len(skipped_ignored)}
         </div>
         </div>
     </section>
 
-    <div class="view-toggle">
+    <div class=\"view-toggle\">
       <strong>View:</strong>
-      <button class="toggle-btn active" onclick="showHumanView()">👤 Human</button>
-      <button class="toggle-btn" onclick="showLLMView()">🤖 LLM</button>
+      <button class=\"toggle-btn active\" onclick=\"showHumanView(event)\">👤 Human</button>
+      <button class=\"toggle-btn\" onclick=\"showLLMView(event)\">🤖 LLM</button>
     </div>
 
-    <div id="human-view">
+    <div id=\"human-view\">
       <section>
         <h2>Directory tree</h2>
         <pre>{html.escape(tree_text)}</pre>
       </section>
 
-      <section class="toc-top">
+      <section class=\"toc-top\">
         <h2>Table of contents ({len(rendered)})</h2>
-        <ul class="toc">{toc_html}</ul>
+        <ul class=\"toc\">{toc_html}</ul>
       </section>
 
       <section>
@@ -437,15 +436,15 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
         {skipped_html}
       </section>
 
-      {''.join(sections)}
+      {"".join(sections)}
     </div>
 
-    <div id="llm-view">
+    <div id=\"llm-view\">
       <section>
         <h2>🤖 LLM View - CXML Format</h2>
         <p>Copy the text below and paste it to an LLM for analysis:</p>
-        <textarea id="llm-text" readonly>{html.escape(cxml_text)}</textarea>
-        <div class="copy-hint">
+        <textarea id=\"llm-text\" readonly>{html.escape(cxml_text)}</textarea>
+        <div class=\"copy-hint\">
           💡 <strong>Tip:</strong> Click in the text area and press Ctrl+A (Cmd+A on Mac) to select all, then Ctrl+C (Cmd+C) to copy.
         </div>
       </section>
@@ -454,18 +453,18 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
 </div>
 
 <script>
-function showHumanView() {{
+function showHumanView(ev) {{
   document.getElementById('human-view').style.display = 'block';
   document.getElementById('llm-view').style.display = 'none';
   document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
-  event.target.classList.add('active');
+  ev.currentTarget.classList.add('active');
 }}
 
-function showLLMView() {{
+function showLLMView(ev) {{
   document.getElementById('human-view').style.display = 'none';
   document.getElementById('llm-view').style.display = 'block';
   document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
-  event.target.classList.add('active');
+  ev.currentTarget.classList.add('active');
   
   // Auto-select all text when switching to LLM view for easy copying
   setTimeout(() => {{

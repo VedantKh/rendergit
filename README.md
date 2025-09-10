@@ -1,52 +1,35 @@
 # rendergit
 
-> Just show me the code.
+Just show me the code.
 
-Tired of clicking around complex file hierarchies of GitHub repos? Do you just want to see all of the code on a single page? Enter `rendergit`. Flatten any GitHub repository into a single, searchable HTML page with syntax highlighting, markdown rendering, and a clean sidebar navigation. Perfect for code review, exploration, and an instant Ctrl+F experience.
+rendergit is a tiny CLI tool that flattens a GitHub repository into a single static HTML page. It renders small text files, applies syntax highlighting to code, renders Markdown content, and provides a left-hand navigation sidebar with a directory tree. It also lets you switch between a Human view and an LLM view for convenient copying of the file bundle.
 
-## Basic usage
+Usage
+- Install locally and run the CLI:
 
-Git clone / pip install this repo somewhere:
+  - git clone https://github.com/your/repo
+  - pip install -e .
+  - rendergit https://github.com/owner/repo
 
-```bash
-git clone https://github.com/karpathy/rendergit
-pip install -e .
-```
+By default, rendergit will clone the repository into a temporary directory, render all eligible files into a single HTML file, and open it in your browser. You can customize output, max file size, and whether to auto-open with:
 
-Now you can just `rendergit` any GitHub url e.g.:
+- rendergit <repo_url> [-o/--out PATH] [--max-bytes BYTES] [--no-open]
 
-```bash
-rendergit https://github.com/karpathy/nanoGPT
-```
+Features
+- Clones a repository to a temporary directory (depth 1)
+- Collects files recursively, skipping symlinks and .git
+- Skips oversized files by --max-bytes (default 50 KiB); marks as "too_large"
+- Skips binaries by extension and simple heuristics; marks as "binary"
+- Markdown files render to HTML with fenced code, tables, and toc
+- Other text/code files render with Pygments syntax highlighting
+- A directory-tree header and a Left-aligned table of contents
+- A per-file section with anchor navigation and a Back to top link
+- Repo metadata: URL, HEAD commit, file counts
+- View toggle: Human view (default) and LLM view (CXML bundle)
+- LLM view exposes a CXML-like bundle for easy copy-paste
+- All output is UTF-8; the HTML is written to disk and can be opened in a browser
+- Progress/status messages go to stderr
 
-The code will:
-1. Clone the repo to a temporary directory
-2. Render its source code into a single static temporary HTML file
-3. Automatically open the file in your browser
+License
+- Apache-2.0
 
-Once open, you can toggle between two views:
-- **👤 Human View**: Browse with syntax highlighting, sidebar navigation, visual goodies
-- **🤖 LLM View**: Copy the entire codebase as CXML text to paste into Claude, ChatGPT, etc.
-
-There's a few other smaller options, see the code.
-
-## Features
-
-- **Dual view modes** - toggle between Human and LLM views
-  - **👤 Human View**: Pretty interface with syntax highlighting and navigation
-  - **🤖 LLM View**: Raw CXML text format - perfect for copying to Claude/ChatGPT for code analysis
-- **Syntax highlighting** for code files via Pygments
-- **Markdown rendering** for README files and docs
-- **Smart filtering** - skips binaries and oversized files
-- **Directory tree** overview at the top
-- **Sidebar navigation** with file links and sizes
-- **Responsive design** that works on mobile
-- **Search-friendly** - use Ctrl+F to find anything across all files
-
-## Contributing
-
-I vibe coded this utility a few months ago but I keep using it very often so I figured I'd just share it. I don't super intend to maintain or support it though.
-
-## License
-
-Apache 2.0 go nuts
