@@ -1,52 +1,46 @@
 # rendergit
 
-> Just show me the code.
+Just show me the code.
 
-Tired of clicking around complex file hierarchies of GitHub repos? Do you just want to see all of the code on a single page? Enter `rendergit`. Flatten any GitHub repository into a single, searchable HTML page with syntax highlighting, markdown rendering, and a clean sidebar navigation. Perfect for code review, exploration, and an instant Ctrl+F experience.
+rendergit is a tiny CLI tool that flattens a GitHub repository into a single static HTML page. It provides a left sidebar with a table of contents, syntax highlighting for code, Markdown rendering for docs, and a toggle between a Human view and an LLM view that emits a compact XML-like bundle of all included files.
 
 ## Basic usage
 
-Git clone / pip install this repo somewhere:
-
-```bash
-git clone https://github.com/karpathy/rendergit
-pip install -e .
+- Install (editable):
+  - git clone <repo> && cd rendergit
+  - python -m build && pip install -e .
+- Run directly from source (for testing):
+```
+python repo_to_single_page.py https://github.com/owner/repo --out /path/to/output.html
 ```
 
-Now you can just `rendergit` any GitHub url e.g.:
-
-```bash
-rendergit https://github.com/karpathy/nanoGPT
+You can also rely on the packaging to install a console script named rendergit:
+```
+rendergit https://github.com/owner/repo
 ```
 
-The code will:
-1. Clone the repo to a temporary directory
-2. Render its source code into a single static temporary HTML file
-3. Automatically open the file in your browser
-
-Once open, you can toggle between two views:
-- **👤 Human View**: Browse with syntax highlighting, sidebar navigation, visual goodies
-- **🤖 LLM View**: Copy the entire codebase as CXML text to paste into Claude, ChatGPT, etc.
-
-There's a few other smaller options, see the code.
+The tool will clone the repository into a temporary directory, render its small text files into a single HTML page, and open it in your browser by default (unless --no-open is passed).
 
 ## Features
+- Clones a repo URL to a temporary directory (depth 1)
+- Collects files recursively, skipping symlinks and the .git folder
+- Inclusion rules per file: skip if larger than max-bytes (default 50 KiB), skip binaries by extension or heuristic, otherwise render as text
+- Markdown rendering for README-like files using Python-Markdown with fenced_code, tables, and toc extensions
+- Syntax highlighting for other text/code files using Pygments
+- Inline CSS with Pygments styles; left sidebar with anchor-linked TOC; directory tree header
+- A Skipped items section listing binary and too-large files with relative paths and sizes
+- One section per included file with anchor id based on slugified path; a Back to top link on each section
+- LLM view that outputs a CXML-like bundle for all included files, wrapped safely in CDATA
+- Output path defaults to a {repo_name}.html file in the system temp directory if -o/--out is not provided
+- Option to suppress browser opening via --no-open
+- Progress/status messages printed to stderr
 
-- **Dual view modes** - toggle between Human and LLM views
-  - **👤 Human View**: Pretty interface with syntax highlighting and navigation
-  - **🤖 LLM View**: Raw CXML text format - perfect for copying to Claude/ChatGPT for code analysis
-- **Syntax highlighting** for code files via Pygments
-- **Markdown rendering** for README files and docs
-- **Smart filtering** - skips binaries and oversized files
-- **Directory tree** overview at the top
-- **Sidebar navigation** with file links and sizes
-- **Responsive design** that works on mobile
-- **Search-friendly** - use Ctrl+F to find anything across all files
-
-## Contributing
-
-I vibe coded this utility a few months ago but I keep using it very often so I figured I'd just share it. I don't super intend to maintain or support it though.
+## Usage details
+- Human view shows header, directory tree, a table of contents, and file sections with syntax highlighting or rendered Markdown.
+- LLM view presents a large read-only textarea containing the CXML bundle with a numbered list of documents and their sources.
+- The tool prints progress to stderr and cleans up the temporary clone automatically.
 
 ## License
 
-Apache 2.0 go nuts
+Apache-2.0
+

@@ -34,7 +34,7 @@ import sys
 import tempfile
 import webbrowser
 from dataclasses import dataclass
-from typing import List, Tuple
+from typing import List
 
 # External deps
 from pygments import highlight
@@ -43,7 +43,7 @@ from pygments.lexers import get_lexer_for_filename, TextLexer
 
 try:
     import markdown  # Python-Markdown
-except ImportError as e:
+except ImportError:
     print("Missing dependency: markdown. Install with `pip install markdown`.", file=sys.stderr)
     raise
 
@@ -109,7 +109,7 @@ def looks_binary(path: pathlib.Path) -> bool:
             chunk = f.read(8192)
         if b"\x00" in chunk:
             return True
-        # Heuristic: try UTF-8 decode; if it hard-fails, likely binary
+        # Heuristic: try UTF-8 decode; if it fails, likely binary
         try:
             chunk.decode("utf-8")
         except UnicodeDecodeError:
@@ -149,10 +149,11 @@ def collect_files(repo_root: pathlib.Path, max_bytes: int) -> List[FileInfo]:
 def generate_tree_fallback(root: pathlib.Path) -> str:
     """Minimal tree-like output if `tree` command is missing."""
     lines: List[str] = []
-    prefix_stack: List[str] = []
-
     def walk(dir_path: pathlib.Path, prefix: str = ""):
-        entries = [e for e in dir_path.iterdir() if e.name != ".git"]
+        try:
+            entries = [e for e in dir_path.iterdir() if e.name != ".git"]
+        except FileNotFoundError:
+            return
         entries.sort(key=lambda e: (not e.is_dir(), e.name.lower()))
         for i, e in enumerate(entries):
             last = i == len(entries) - 1
@@ -161,7 +162,6 @@ def generate_tree_fallback(root: pathlib.Path) -> str:
             if e.is_dir():
                 extension = "    " if last else "│   "
                 walk(e, prefix + extension)
-
     lines.append(root.name)
     walk(root)
     return "\n".join(lines)
@@ -203,24 +203,25 @@ def slugify(path_str: str) -> str:
 
 
 def generate_cxml_text(infos: List[FileInfo], repo_dir: pathlib.Path) -> str:
-    """Generate CXML format text for LLM consumption."""
+    """Generate CXML format text for LLM consumption.
+
+    We wrap file contents in CDATA to safely include arbitrary text.
+    """
     lines = ["<documents>"]
-    
     rendered = [i for i in infos if i.decision.include]
     for index, i in enumerate(rendered, 1):
         lines.append(f'<document index="{index}">')
-        lines.append(f"<source>{i.rel}</source>")
+        lines.append(f"<source>{html.escape(i.rel)}</source>")
         lines.append("<document_content>")
-        
+        lines.append("<![CDATA[")
         try:
             text = read_text(i.path)
             lines.append(text)
         except Exception as e:
-            lines.append(f"Failed to read: {str(e)}")
-            
+            lines.append(f"Error reading: {e}")
+        lines.append("]]>" )
         lines.append("</document_content>")
         lines.append("</document>")
-    
     lines.append("</documents>")
     return "\n".join(lines)
 
@@ -234,7 +235,8 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
     skipped_binary = [i for i in infos if i.decision.reason == "binary"]
     skipped_large = [i for i in infos if i.decision.reason == "too_large"]
     skipped_ignored = [i for i in infos if i.decision.reason == "ignored"]
-    total_files = len(rendered) + len(skipped_binary) + len(skipped_large) + len(skipped_ignored)
+    total_files = len(infos)
+    rendered_count = len(rendered)
 
     # Directory tree
     tree_text = try_tree_command(repo_dir)
@@ -273,7 +275,7 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
   <div class="file-body">{body_html}</div>
   <div class="back-top"><a href="#top">↑ Back to top</a></div>
 </section>
-""")
+"""")
 
     # Skips lists
     def render_skip_list(title: str, items: List[FileInfo]) -> str:
@@ -291,7 +293,8 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
 
     skipped_html = (
         render_skip_list("Skipped binaries", skipped_binary) +
-        render_skip_list("Skipped large files", skipped_large)
+        render_skip_list("Skipped large files", skipped_large) +
+        render_skip_list("Ignored items", skipped_ignored)
     )
 
     # HTML with left sidebar TOC
@@ -410,15 +413,15 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
         <div><strong>Repository:</strong> <a href="{html.escape(repo_url)}">{html.escape(repo_url)}</a></div>
         <small><strong>HEAD commit:</strong> {html.escape(head_commit)}</small>
         <div class="counts">
-            <strong>Total files:</strong> {total_files} · <strong>Rendered:</strong> {len(rendered)} · <strong>Skipped:</strong> {len(skipped_binary) + len(skipped_large) + len(skipped_ignored)}
+            <strong>Total files:</strong> {total_files} · <strong>Rendered:</strong> {rendered_count} · <strong>Skipped:</strong> {len(skipped_binary) + len(skipped_large) + len(skipped_ignored)}
         </div>
         </div>
     </section>
 
     <div class="view-toggle">
       <strong>View:</strong>
-      <button class="toggle-btn active" onclick="showHumanView()">👤 Human</button>
-      <button class="toggle-btn" onclick="showLLMView()">🤖 LLM</button>
+      <button id="btn-human" class="toggle-btn active" onclick="showHumanView()">👤 Human</button>
+      <button id="btn-llm" class="toggle-btn" onclick="showLLMView()">🤖 LLM</button>
     </div>
 
     <div id="human-view">
@@ -454,26 +457,26 @@ def build_html(repo_url: str, repo_dir: pathlib.Path, head_commit: str, infos: L
 </div>
 
 <script>
-function showHumanView() {{
+function showHumanView() {
   document.getElementById('human-view').style.display = 'block';
   document.getElementById('llm-view').style.display = 'none';
-  document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
-  event.target.classList.add('active');
-}}
+  document.getElementById('btn-human').classList.add('active');
+  document.getElementById('btn-llm').classList.remove('active');
+}
 
-function showLLMView() {{
+function showLLMView() {
   document.getElementById('human-view').style.display = 'none';
   document.getElementById('llm-view').style.display = 'block';
-  document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
-  event.target.classList.add('active');
+  document.getElementById('btn-human').classList.remove('active');
+  document.getElementById('btn-llm').classList.add('active');
   
   // Auto-select all text when switching to LLM view for easy copying
-  setTimeout(() => {{
+  setTimeout(() => {
     const textArea = document.getElementById('llm-text');
     textArea.focus();
     textArea.select();
-  }}, 100);
-}}
+  }, 100);
+}
 </script>
 </body>
 </html>
@@ -482,7 +485,6 @@ function showLLMView() {{
 
 def derive_temp_output_path(repo_url: str) -> pathlib.Path:
     """Derive a temporary output path from the repo URL."""
-    # Extract repo name from URL like https://github.com/owner/repo or https://github.com/owner/repo.git
     parts = repo_url.rstrip('/').split('/')
     if len(parts) >= 2:
         repo_name = parts[-1]
@@ -491,7 +493,6 @@ def derive_temp_output_path(repo_url: str) -> pathlib.Path:
         filename = f"{repo_name}.html"
     else:
         filename = "repo.html"
-    
     return pathlib.Path(tempfile.gettempdir()) / filename
 
 
@@ -502,40 +503,38 @@ def main() -> int:
     ap.add_argument("--max-bytes", type=int, default=MAX_DEFAULT_BYTES, help="Max file size to render (bytes); larger files are listed but skipped")
     ap.add_argument("--no-open", action="store_true", help="Don't open the HTML file in browser after generation")
     args = ap.parse_args()
-    
-    # Set default output path if not provided
+
     if args.out is None:
         args.out = str(derive_temp_output_path(args.repo_url))
 
-    tmpdir = tempfile.mkdtemp(prefix="flatten_repo_")
-    repo_dir = pathlib.Path(tmpdir, "repo")
+    tmpdir = tempfile.mkdtemp(prefix="rendergit_")
+    repo_dir = pathlib.Path(tmpdir) / "repo"
 
     try:
-        print(f"📁 Cloning {args.repo_url} to temporary directory: {repo_dir}", file=sys.stderr)
+        print(f"Cloning {args.repo_url} to temporary directory: {repo_dir}", file=sys.stderr)
         git_clone(args.repo_url, str(repo_dir))
         head = git_head_commit(str(repo_dir))
-        print(f"✓ Clone complete (HEAD: {head[:8]})", file=sys.stderr)
+        print(f"Clone complete (HEAD: {head[:8]})", file=sys.stderr)
 
-        print(f"📊 Scanning files in {repo_dir}...", file=sys.stderr)
+        print(f"Scanning files in {repo_dir}...", file=sys.stderr)
         infos = collect_files(repo_dir, args.max_bytes)
         rendered_count = sum(1 for i in infos if i.decision.include)
         skipped_count = len(infos) - rendered_count
-        print(f"✓ Found {len(infos)} files total ({rendered_count} will be rendered, {skipped_count} skipped)", file=sys.stderr)
+        print(f"Found {len(infos)} files total; {rendered_count} will be rendered, {skipped_count} skipped", file=sys.stderr)
         
-        print(f"🔨 Generating HTML...", file=sys.stderr)
+        print(f"Generating HTML...", file=sys.stderr)
         html_out = build_html(args.repo_url, repo_dir, head, infos)
 
         out_path = pathlib.Path(args.out)
-        print(f"💾 Writing HTML file: {out_path.resolve()}", file=sys.stderr)
+        print(f"Writing HTML to: {out_path}", file=sys.stderr)
         out_path.write_text(html_out, encoding="utf-8")
         file_size = out_path.stat().st_size
-        print(f"✓ Wrote {bytes_human(file_size)} to {out_path}", file=sys.stderr)
+        print(f"Wrote {bytes_human(file_size)} to {out_path}", file=sys.stderr)
         
         if not args.no_open:
-            print(f"🌐 Opening {out_path} in browser...", file=sys.stderr)
+            print(f"Opening {out_path} in browser...", file=sys.stderr)
             webbrowser.open(f"file://{out_path.resolve()}")
         
-        print(f"🗑️  Cleaning up temporary directory: {tmpdir}", file=sys.stderr)
         return 0
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
